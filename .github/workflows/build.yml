@@ -32,7 +32,24 @@ jobs:
           set -o pipefail
           cp -r margless "$RUNNER_TEMP/MargyT/examples/margless"
           cd "$RUNNER_TEMP/MargyT"
-          python3 -m margyt.plugin examples/margless 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          {
+            echo "===== API dump ====="
+            find examples/hello -type f
+            cat examples/hello/manifest.json
+            cat $(find examples/hello -name '*.java')
+            for f in $(grep -rlE --include=*.java "(class|interface) (Plugin|PluginContext)\b" . | grep -v examples | head -5); do
+              echo "----- $f"
+              cat "$f"
+            done
+            echo "===== build ====="
+            HELLO=$(find examples/hello -name '*.java' | head -1)
+            IMP=$(grep -E '^import .*\.Plugin;' "$HELLO" || true)
+            if [ -n "$IMP" ]; then
+              sed -i "s|^import .*\.ttp\.plugin\.Plugin;|$IMP|" examples/margless/java/com/margless/Margless.java
+              echo "using: $IMP"
+            fi
+            python3 -m margyt.plugin examples/margless
+          } 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
           mkdir -p "$GITHUB_WORKSPACE/dist"
           find examples/margless -name '*.mtp' -exec cp {} "$GITHUB_WORKSPACE/dist/" \;
           ls -l "$GITHUB_WORKSPACE/dist"
@@ -40,7 +57,7 @@ jobs:
       - name: Show errors
         if: failure()
         run: |
-          grep -i -E "error|exception|cannot find|incompatible|not found" build.log | head -8 | while IFS= read -r line; do
+          sed -n '/===== build =====/,$p' build.log | grep -i -E "error|exception|cannot find|incompatible|not found" | head -8 | while IFS= read -r line; do
             echo "::error::$line"
           done
 
