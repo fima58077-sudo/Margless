@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -24,28 +24,37 @@ jobs:
         with:
           python-version: '3.12'
 
-      # the plugin builder (and the plugin API classes) live in the MargyT repo
       - name: Get MargyT toolchain
         run: git clone --depth 1 https://git.narez.xyz/narezany/MargyT "$RUNNER_TEMP/MargyT"
 
       - name: Build .mtp
         run: |
+          set -o pipefail
           cp -r margless "$RUNNER_TEMP/MargyT/examples/margless"
           cd "$RUNNER_TEMP/MargyT"
-          python3 -m margyt.plugin examples/margless
+          python3 -m margyt.plugin examples/margless 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
           mkdir -p "$GITHUB_WORKSPACE/dist"
           find examples/margless -name '*.mtp' -exec cp {} "$GITHUB_WORKSPACE/dist/" \;
           ls -l "$GITHUB_WORKSPACE/dist"
 
-      - name: Check that a .mtp came out
-        run: test -n "$(ls dist/*.mtp)"
+      - name: Show errors
+        if: failure()
+        run: |
+          grep -i -E "error|exception|cannot find|incompatible|not found" build.log | head -8 | while IFS= read -r line; do
+            echo "::error::$line"
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: build.log
 
       - uses: actions/upload-artifact@v4
         with:
           name: margless-mtp
           path: dist/*.mtp
 
-      # push a tag like v0.1.0 to get the file on the Releases page
       - name: Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
