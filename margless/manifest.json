@@ -1,0 +1,11 @@
+{
+  "id": "margless",
+  "name": "Margless",
+  "name_ru": "Margless",
+  "version": "0.1.0",
+  "author": "@Romik122",
+  "description": "Accent colour, fake region, ad and hidden-ad filter for the feed. Inspired by MargyT by narezany.",
+  "description_ru": "Свой цвет акцента, подмена региона, фильтр рекламы и скрытой рекламы в ленте. По мотивам MargyT от narezany.",
+  "entry": "com.margless.Margless",
+  "min_api": 3
+}
